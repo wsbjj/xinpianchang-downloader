@@ -11,14 +11,18 @@
     "pack": "electron-builder --dir",
     "dist": "electron-builder",
     "dist:win": "electron-builder --win nsis --x64",
-    "dist:mac": "electron-builder --mac dmg zip --universal"
+    "dist:mac": "electron-builder --mac dmg zip --universal",
+    "dist:linux": "electron-builder --linux AppImage deb --x64"
   },
   "keywords": [
     "electron",
     "video",
     "downloader"
   ],
-  "author": "",
+  "author": {
+    "name": "wsbjj",
+    "email": "wsbjj@users.noreply.github.com"
+  },
   "license": "UNLICENSED",
   "build": {
     "appId": "com.local.xinpianchang.downloader",
@@ -77,6 +81,24 @@
     },
     "dmg": {
       "sign": false
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "Video",
+      "maintainer": "wsbjj <wsbjj@users.noreply.github.com>"
     }
   },
   "devDependencies": {

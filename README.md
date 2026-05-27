@@ -90,6 +90,31 @@ npm run dist:mac
 
 当前配置为本地未签名构建，适合自用或内部分发。如果要公开分发，需要 Apple Developer ID 签名和 notarization。
 
+生成 Linux 包：
+
+```bash
+npm run dist:linux
+```
+
+Linux 构建会生成 `.AppImage` 和 `.deb`。
+
+## GitHub Release
+
+仓库内置 GitHub Actions workflow，会在推送 `v*` tag 时自动构建三平台安装包并发布到 GitHub Releases：
+
+- Windows：`.exe`
+- macOS：`.dmg`、`.zip`
+- Linux：`.AppImage`、`.deb`
+
+发布新版本：
+
+```powershell
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+也可以在 GitHub 的 Actions 页面手动运行 `Build Release`，输入要发布的 tag。
+
 ## 项目脚本
 
 | 命令 | 说明 |
@@ -101,6 +126,7 @@ npm run dist:mac
 | `npm run dist` | 按当前平台打包 |
 | `npm run dist:win` | 生成 Windows 安装包 |
 | `npm run dist:mac` | 生成 macOS `dmg` / `zip`，需要在 macOS 上运行 |
+| `npm run dist:linux` | 生成 Linux `AppImage` / `deb`，需要在 Linux 上运行 |
 
 ## 常见问题
 
@@ -134,6 +160,7 @@ npm run dist:mac
 - `package.json`
 - `package-lock.json`
 - `.gitignore`
+- `.github/workflows/release.yml`
 
 以下内容不会提交：
 
