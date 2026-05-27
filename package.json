@@ -1,0 +1,86 @@
+{
+  "name": "xinpianchang-downloader",
+  "version": "0.1.0",
+  "description": "Desktop downloader for user-authorized Xinpianchang videos.",
+  "main": "src/main/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "smoke": "electron . --smoke-test",
+    "test": "node --test",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder",
+    "dist:win": "electron-builder --win nsis --x64",
+    "dist:mac": "electron-builder --mac dmg zip --universal"
+  },
+  "keywords": [
+    "electron",
+    "video",
+    "downloader"
+  ],
+  "author": "",
+  "license": "UNLICENSED",
+  "build": {
+    "appId": "com.local.xinpianchang.downloader",
+    "productName": "新片场下载工具",
+    "artifactName": "xinpianchang-downloader-${version}-${os}-${arch}-setup.${ext}",
+    "asar": true,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "src/**/*",
+      "README.md",
+      "package.json",
+      "!test/**/*",
+      "!release/**/*",
+      "!node_modules/.cache/**/*"
+    ],
+    "win": {
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "requestedExecutionLevel": "asInvoker"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "新片场下载工具"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.video",
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false
+    },
+    "dmg": {
+      "sign": false
+    }
+  },
+  "devDependencies": {
+    "electron": "^42.3.0",
+    "electron-builder": "^26.8.1"
+  }
+}
