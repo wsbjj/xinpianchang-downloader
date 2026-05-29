@@ -3,9 +3,9 @@ const { app, BrowserView, BrowserWindow, dialog, ipcMain, session } = require('e
 
 const { createCaptureStore } = require('./capture-store');
 const { downloadCandidate, sanitizeFileName } = require('./downloader');
+const { HOME_URL, getPopupNavigationTarget, normalizeUrl } = require('./navigation');
 
 const CONTROL_WIDTH = 420;
-const HOME_URL = 'https://www.xinpianchang.com/';
 const captureStore = createCaptureStore();
 const isSmokeTest = process.argv.includes('--smoke-test');
 
@@ -13,15 +13,54 @@ let mainWindow;
 let browserView;
 let browserSession;
 
-function normalizeUrl(input) {
-  const value = String(input || '').trim();
-  if (!value) {
-    return HOME_URL;
+function canBrowserGoBack() {
+  if (!browserView || browserView.webContents.isDestroyed()) {
+    return false;
   }
-  if (/^https?:\/\//i.test(value)) {
-    return value;
+  const history = browserView.webContents.navigationHistory;
+  if (history && typeof history.canGoBack === 'function') {
+    return history.canGoBack();
   }
-  return `https://${value}`;
+  if (typeof browserView.webContents.canGoBack === 'function') {
+    return browserView.webContents.canGoBack();
+  }
+  return false;
+}
+
+function goBrowserBack() {
+  if (!browserView || browserView.webContents.isDestroyed()) {
+    return;
+  }
+  const history = browserView.webContents.navigationHistory;
+  if (history && typeof history.canGoBack === 'function' && history.canGoBack()) {
+    history.goBack();
+    return;
+  }
+  if (typeof browserView.webContents.canGoBack === 'function' && browserView.webContents.canGoBack()) {
+    browserView.webContents.goBack();
+  }
+}
+
+function getBrowserNavigationState() {
+  if (!browserView || browserView.webContents.isDestroyed()) {
+    return { url: '', canGoBack: false };
+  }
+  return {
+    url: browserView.webContents.getURL(),
+    canGoBack: canBrowserGoBack()
+  };
+}
+
+function sendBrowserNavigationState(url = null) {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    return;
+  }
+  const state = getBrowserNavigationState();
+  if (url) {
+    state.url = url;
+  }
+  mainWindow.webContents.send('browser:navigated', state.url);
+  mainWindow.webContents.send('browser:navigation-state', state);
 }
 
 function toRendererCandidate(candidate) {
@@ -52,6 +91,47 @@ function layoutBrowserView() {
     y: 0,
     width: Math.max(0, width - CONTROL_WIDTH),
     height
+  });
+}
+
+function getPopupLoadOptions(details) {
+  if (details.referrer && details.referrer.url) {
+    return { httpReferrer: details.referrer };
+  }
+  return {};
+}
+
+function loadPopupInBrowserView(target, details) {
+  setImmediate(() => {
+    if (!browserView || browserView.webContents.isDestroyed()) {
+      return;
+    }
+    browserView.webContents.loadURL(target, getPopupLoadOptions(details)).catch((error) => {
+      if (error && (error.code === 'ERR_ABORTED' || error.errno === -3)) {
+        return;
+      }
+      console.warn(`Failed to load popup target ${target}:`, error);
+    });
+  });
+}
+
+function attachBrowserViewNavigationHandlers() {
+  browserView.webContents.setWindowOpenHandler((details) => {
+    const target = getPopupNavigationTarget(details.url);
+    if (target) {
+      loadPopupInBrowserView(target, details);
+    }
+    return { action: 'deny' };
+  });
+
+  browserView.webContents.on('did-navigate', (_event, url) => {
+    sendBrowserNavigationState(url);
+  });
+  browserView.webContents.on('did-navigate-in-page', (_event, url) => {
+    sendBrowserNavigationState(url);
+  });
+  browserView.webContents.on('did-stop-loading', () => {
+    sendBrowserNavigationState();
   });
 }
 
@@ -131,6 +211,8 @@ async function enrichCandidateHeaders(candidate) {
 }
 
 function registerIpcHandlers() {
+  ipcMain.handle('app:version', () => app.getVersion());
+
   ipcMain.handle('browser:navigate', async (_event, url) => {
     const target = normalizeUrl(url);
     await browserView.webContents.loadURL(target);
@@ -142,6 +224,15 @@ function registerIpcHandlers() {
       return '';
     }
     return browserView.webContents.getURL();
+  });
+
+  ipcMain.handle('browser:navigation-state', () => getBrowserNavigationState());
+
+  ipcMain.handle('browser:back', () => {
+    if (canBrowserGoBack()) {
+      goBrowserBack();
+    }
+    return getBrowserNavigationState();
   });
 
   ipcMain.handle('capture:list', () => captureStore.list().map(toRendererCandidate));
@@ -238,15 +329,10 @@ function createWindow() {
   mainWindow.on('resize', layoutBrowserView);
   mainWindow.on('maximize', layoutBrowserView);
   mainWindow.on('unmaximize', layoutBrowserView);
+  attachBrowserViewNavigationHandlers();
 
   mainWindow.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
   browserView.webContents.loadURL(isSmokeTest ? 'about:blank' : HOME_URL);
-  browserView.webContents.on('did-navigate', (_event, url) => {
-    mainWindow.webContents.send('browser:navigated', url);
-  });
-  browserView.webContents.on('did-navigate-in-page', (_event, url) => {
-    mainWindow.webContents.send('browser:navigated', url);
-  });
 
   if (isSmokeTest) {
     const timer = setTimeout(() => app.exit(2), 8000);

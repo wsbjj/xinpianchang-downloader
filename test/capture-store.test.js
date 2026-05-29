@@ -10,10 +10,16 @@ const {
 test('detects media kind from URL extension and content type', () => {
   assert.equal(getMediaKind({ url: 'https://cdn.example.com/a/video.MP4?token=1' }), 'mp4');
   assert.equal(getMediaKind({ url: 'https://cdn.example.com/live/index.m3u8' }), 'm3u8');
+  assert.equal(getMediaKind({ url: 'https://cdn.example.com/live/manifest.mpd' }), 'm3u8');
   assert.equal(getMediaKind({
     url: 'https://cdn.example.com/playback?id=1',
     responseHeaders: { 'content-type': ['application/vnd.apple.mpegurl'] }
   }), 'm3u8');
+  assert.equal(getMediaKind({
+    url: 'https://cdn.example.com/playback?id=2',
+    resourceType: 'xhr',
+    responseHeaders: { 'content-type': ['video/webm'] }
+  }), 'mp4');
   assert.equal(getMediaKind({ url: 'https://cdn.example.com/image.jpg' }), null);
 });
 
@@ -72,6 +78,32 @@ test('response-detected media candidates inherit cached request headers', () => 
   assert.equal(candidate.headers.Range, 'bytes=0-');
   assert.equal(candidate.headers.Origin, 'https://www.xinpianchang.com');
   assert.equal(candidate.safeHeaders.Cookie, '[redacted]');
+});
+
+test('range-based octet-stream playback responses become media candidates', () => {
+  const store = createCaptureStore();
+  store.rememberRequestHeaders({
+    url: 'https://cdn.example.com/playback?id=range',
+    requestHeaders: {
+      Referer: 'https://www.xinpianchang.com/a-test',
+      Range: 'bytes=0-',
+      'User-Agent': 'UnitTest'
+    }
+  });
+
+  const candidate = store.addRequest({
+    url: 'https://cdn.example.com/playback?id=range',
+    method: 'GET',
+    resourceType: 'xhr',
+    responseHeaders: {
+      'content-type': ['application/octet-stream'],
+      'accept-ranges': ['bytes']
+    }
+  });
+
+  assert.equal(candidate.kind, 'mp4');
+  assert.equal(candidate.headers.Range, 'bytes=0-');
+  assert.equal(candidate.headers.Referer, 'https://www.xinpianchang.com/a-test');
 });
 
 test('existing candidates merge newly discovered request headers', () => {

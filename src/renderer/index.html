@@ -10,7 +10,10 @@
     <main class="panel">
       <header class="topbar">
         <h1>新片场下载工具</h1>
-        <button id="clearBtn" class="icon-button" title="清空候选">清空</button>
+        <div class="topbar-actions">
+          <button id="clearBtn" class="icon-button" title="清空候选">清空</button>
+          <button id="backBtn" class="icon-button nav-button" title="返回上一页" disabled>返回</button>
+        </div>
       </header>
 
       <section class="block">
@@ -45,8 +48,11 @@
         <progress id="progressBar" max="100" value="0"></progress>
         <p id="statusText" class="status-text">等待捕获视频请求</p>
       </section>
+
+      <footer id="versionText" class="version-line">版本 --</footer>
     </main>
 
+    <script src="./status-format.js"></script>
     <script src="./renderer.js"></script>
   </body>
 </html>

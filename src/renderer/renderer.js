@@ -1,10 +1,16 @@
 const state = {
   candidates: [],
   selectedId: null,
-  outputDir: ''
+  outputDir: '',
+  canGoBack: false
+};
+
+const statusFormat = window.xpcStatusFormat || {
+  formatDownloadMessage: (message) => String(message || '').trim()
 };
 
 const els = {
+  backBtn: document.querySelector('#backBtn'),
   urlInput: document.querySelector('#urlInput'),
   goBtn: document.querySelector('#goBtn'),
   clearBtn: document.querySelector('#clearBtn'),
@@ -14,7 +20,8 @@ const els = {
   countBadge: document.querySelector('#countBadge'),
   statusBadge: document.querySelector('#statusBadge'),
   statusText: document.querySelector('#statusText'),
-  progressBar: document.querySelector('#progressBar')
+  progressBar: document.querySelector('#progressBar'),
+  versionText: document.querySelector('#versionText')
 };
 
 function setStatus(text, badge = '空闲', percent = null) {
@@ -45,6 +52,31 @@ function shortenUrl(url) {
     return `${parsed.hostname}${parsed.pathname}`;
   } catch {
     return url;
+  }
+}
+
+function applyNavigationState(navigationState = {}) {
+  if (typeof navigationState.url === 'string' && navigationState.url) {
+    els.urlInput.value = navigationState.url;
+  }
+  state.canGoBack = Boolean(navigationState.canGoBack);
+  els.backBtn.disabled = !state.canGoBack;
+}
+
+async function refreshNavigationState() {
+  try {
+    applyNavigationState(await window.xpc.getNavigationState());
+  } catch {
+    applyNavigationState({ canGoBack: false });
+  }
+}
+
+async function refreshAppVersion() {
+  try {
+    const version = await window.xpc.getAppVersion();
+    els.versionText.textContent = version ? `版本 v${version}` : '版本 --';
+  } catch {
+    els.versionText.textContent = '版本 --';
   }
 }
 
@@ -137,6 +169,17 @@ els.goBtn.addEventListener('click', async () => {
   }
 });
 
+els.backBtn.addEventListener('click', async () => {
+  if (!state.canGoBack) {
+    return;
+  }
+  try {
+    applyNavigationState(await window.xpc.goBack());
+  } catch (error) {
+    setStatus(error.message || '返回失败', '失败', 0);
+  }
+});
+
 els.urlInput.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') {
     els.goBtn.click();
@@ -161,14 +204,16 @@ els.clearBtn.addEventListener('click', async () => {
 window.xpc.onCandidatesUpdated(refreshCandidates);
 window.xpc.onBrowserNavigated((url) => {
   els.urlInput.value = url;
+  refreshNavigationState();
 });
+window.xpc.onNavigationStateChanged(applyNavigationState);
 window.xpc.onDownloadProgress((event) => {
   if (typeof event.percent === 'number') {
     setStatus('正在下载', '下载中', event.percent);
     return;
   }
   if (event.message) {
-    setStatus(event.message.slice(-160), '下载中', null);
+    setStatus(statusFormat.formatDownloadMessage(event.message).slice(-180), '下载中', null);
   }
 });
 window.xpc.onDownloadDone((event) => {
@@ -179,3 +224,5 @@ window.xpc.onDownloadError((event) => {
 });
 
 refreshCandidates();
+refreshNavigationState();
+refreshAppVersion();

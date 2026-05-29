@@ -1,6 +1,6 @@
 {
   "name": "xinpianchang-downloader",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Desktop downloader for user-authorized Xinpianchang videos.",
   "main": "src/main/main.js",
   "private": true,

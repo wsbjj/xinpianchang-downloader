@@ -29,6 +29,7 @@ body {
 }
 
 .topbar,
+.topbar-actions,
 .section-head,
 .row {
   display: flex;
@@ -101,6 +102,14 @@ button:hover {
   background: #245d78;
 }
 
+button:disabled,
+button:disabled:hover {
+  border-color: #d8d2c6;
+  background: #ebe6dc;
+  color: #9b9284;
+  cursor: not-allowed;
+}
+
 .icon-button {
   border-color: #cfc8ba;
   background: #fffdf8;
@@ -109,6 +118,10 @@ button:hover {
 
 .icon-button:hover {
   background: #efe9dc;
+}
+
+.nav-button {
+  min-width: 58px;
 }
 
 #countBadge,
@@ -202,4 +215,10 @@ progress {
   font-size: 13px;
   line-height: 1.35;
   overflow-wrap: anywhere;
+}
+
+.version-line {
+  color: #82796a;
+  font-size: 12px;
+  line-height: 1;
 }

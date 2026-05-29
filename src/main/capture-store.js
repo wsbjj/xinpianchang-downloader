@@ -60,14 +60,26 @@ function mergeHeaders(current = {}, incoming = {}) {
 function getMediaKind(details = {}) {
   const rawUrl = String(details.url || '').toLowerCase();
   const contentType = findHeader(details.responseHeaders, 'content-type').toLowerCase();
+  const contentRange = findHeader(details.responseHeaders, 'content-range');
+  const range = findHeader(details.requestHeaders, 'range');
+  const resourceType = String(details.resourceType || '').toLowerCase();
+  const isRangePlayback = Boolean(range || contentRange);
 
-  if (/\.m3u8(?:[?#]|$)/i.test(rawUrl) || contentType.includes('mpegurl') || contentType.includes('x-mpegurl')) {
+  if (
+    /\.(m3u8|mpd)(?:[?#]|$)/i.test(rawUrl) ||
+    contentType.includes('mpegurl') ||
+    contentType.includes('x-mpegurl') ||
+    contentType.includes('dash+xml')
+  ) {
     return 'm3u8';
   }
-  if (/\.mp4(?:[?#]|$)/i.test(rawUrl) || contentType.includes('video/mp4')) {
+  if (/\.(mp4|m4v|mov|webm|flv|f4v)(?:[?#]|$)/i.test(rawUrl) || contentType.includes('video/')) {
     return 'mp4';
   }
-  if (details.resourceType === 'media' && contentType.includes('video/')) {
+  if (
+    (contentType.includes('application/octet-stream') || contentType.includes('binary/octet-stream')) &&
+    (resourceType === 'media' || isRangePlayback)
+  ) {
     return 'mp4';
   }
   return null;
@@ -100,23 +112,30 @@ function createCaptureStore({ limit = 50 } = {}) {
   }
 
   function addRequest(details = {}) {
-    const kind = getMediaKind(details);
-    if (!kind || !details.url) {
+    if (!details.url) {
       return null;
-    }
-
-    const id = createId(details.url);
-    if (items.has(id)) {
-      const existing = items.get(id);
-      existing.headers = mergeHeaders(existing.headers, pickDownloadHeaders(details.requestHeaders || {}));
-      existing.safeHeaders = redactHeaders(existing.headers);
-      return existing;
     }
 
     const requestHeaders = mergeHeaders(
       requestHeaderCache.get(details.url) || {},
       pickDownloadHeaders(details.requestHeaders || {})
     );
+    const kind = getMediaKind({
+      ...details,
+      requestHeaders
+    });
+    if (!kind) {
+      return null;
+    }
+
+    const id = createId(details.url);
+    if (items.has(id)) {
+      const existing = items.get(id);
+      existing.headers = mergeHeaders(existing.headers, requestHeaders);
+      existing.safeHeaders = redactHeaders(existing.headers);
+      return existing;
+    }
+
     const candidate = {
       id,
       url: details.url,
